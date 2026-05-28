@@ -1,0 +1,22 @@
+node_modules
+
+dist
+build
+
+.env
+.env.local
+
+coverage
+
+.next
+
+.DS_Store
+
+.sixth
+
+README.md
+
+logs
+# server/prisma/migrations/**/migration_lock.toml
+server/prisma/migrations/
+demo.txt
