@@ -19,6 +19,10 @@ import {
 } from "./task.api"
 import { getErrorMessage } from "@/libs/getErrorMessage"
 
+type FetchOptions = {
+  silent?: boolean
+}
+
 export function useTask() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
@@ -38,6 +42,7 @@ export function useTask() {
   })
 
   const [isLoading, setIsLoading] = useState(false)
+  const [isDetailLoading, setIsDetailLoading] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const fetchCategories = useCallback(async () => {
@@ -50,9 +55,14 @@ export function useTask() {
   }, [])
 
   const fetchTasks = useCallback(
-    async (next?: Partial<TaskFiltersInput>) => {
+    async (
+      next?: Partial<TaskFiltersInput>,
+      options?: FetchOptions
+    ): Promise<boolean> => {
       setError(null)
-      setIsLoading(true)
+      if (!options?.silent) {
+        setIsLoading(true)
+      }
 
       try {
         const merged = { ...filters, ...next }
@@ -62,10 +72,16 @@ export function useTask() {
         setTasks(res.tasks)
         setPagination(res.pagination)
         setFiltersState(merged)
+        return true
       } catch (error) {
-        toast.error(getErrorMessage(error))
+        const message = getErrorMessage(error)
+        setError(message)
+        toast.error(message)
+        return false
       } finally {
-        setIsLoading(false)
+        if (!options?.silent) {
+          setIsLoading(false)
+        }
       }
     },
     [filters]
@@ -73,52 +89,56 @@ export function useTask() {
 
   const getTaskById = useCallback(async (id: string) => {
     setError(null)
-    setIsLoading(true)
+    setIsDetailLoading(true)
 
     try {
       const task = await getTaskByIdRequest(id)
       setSelectedTask(task)
     } catch (error) {
       toast.error(getErrorMessage(error))
+      setSelectedTask(null)
     } finally {
-      setIsLoading(false)
+      setIsDetailLoading(false)
     }
   }, [])
 
-  // ---------------- CREATE ----------------
   const createTask = useCallback(
-    async (payload: CreateTaskInput) => {
+    async (payload: CreateTaskInput): Promise<boolean> => {
       setError(null)
       setIsSubmitting(true)
 
       try {
         await createTaskRequest(payload)
         toast.success("Task Created Successfully")
-        await Promise.all([fetchTasks(), fetchCategories()])
+        await Promise.all([
+          fetchTasks(undefined, { silent: true }),
+          fetchCategories(),
+        ])
+        return true
       } catch (error) {
         toast.error(getErrorMessage(error))
+        return false
       } finally {
         setIsSubmitting(false)
       }
     },
-    [fetchTasks]
+    [fetchTasks, fetchCategories]
   )
 
   const updateTask = useCallback(
-    async (id: string, payload: UpdateTaskInput) => {
+    async (id: string, payload: UpdateTaskInput): Promise<boolean> => {
       setError(null)
       setIsSubmitting(true)
 
       try {
         const updated = await updateTaskRequest(id, payload)
-
         setSelectedTask(updated)
-
         toast.success("Task Updated Successfully")
-
-        await fetchTasks()
+        await fetchTasks(undefined, { silent: true })
+        return true
       } catch (error) {
         toast.error(getErrorMessage(error))
+        return false
       } finally {
         setIsSubmitting(false)
       }
@@ -127,18 +147,18 @@ export function useTask() {
   )
 
   const deleteTask = useCallback(
-    async (id: string) => {
+    async (id: string): Promise<boolean> => {
       setError(null)
       setIsSubmitting(true)
 
       try {
         await deleteTaskRequest(id)
-
         toast.success("Task Deleted Successfully")
-
-        await Promise.all([fetchTasks(), fetchCategories()])
+        await fetchTasks(undefined, { silent: true })
+        return true
       } catch (error) {
         toast.error(getErrorMessage(error))
+        return false
       } finally {
         setIsSubmitting(false)
       }
@@ -165,6 +185,7 @@ export function useTask() {
     error,
     pagination,
     isLoading,
+    isDetailLoading,
     isSubmitting,
     fetchTasks,
     getTaskById,

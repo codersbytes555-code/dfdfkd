@@ -1,21 +1,27 @@
 import { PrismaClient } from "@prisma/client"
 
 const prisma = new PrismaClient()
+
 export async function getDashboardStatsService(userId: string) {
   const [
     totalTasks,
     completedTasks,
-    pendingTasks,
+    inProgressTasks,
+    todoTasks,
     overdueTasks,
     sharedWithMe,
     sharedByMe,
+    unreadNotifications,
     recentTasks,
-    recentSharedTasks,
   ] = await Promise.all([
     prisma.task.count({ where: { ownerId: userId, deletedAt: null } }),
 
     prisma.task.count({
       where: { ownerId: userId, status: "DONE", deletedAt: null },
+    }),
+
+    prisma.task.count({
+      where: { ownerId: userId, status: "IN_PROGRESS", deletedAt: null },
     }),
 
     prisma.task.count({
@@ -39,16 +45,13 @@ export async function getDashboardStatsService(userId: string) {
       where: { sharedById: userId },
     }),
 
-    prisma.task.findMany({
-      where: { ownerId: userId, deletedAt: null },
-      orderBy: { createdAt: "desc" },
-      take: 5,
+    prisma.notification.count({
+      where: { userId, isRead: false },
     }),
 
-    prisma.taskShare.findMany({
-      where: { sharedWithId: userId },
-      include: { task: true },
-      orderBy: { createdAt: "desc" },
+    prisma.task.findMany({
+      where: { ownerId: userId, deletedAt: null },
+      orderBy: { updatedAt: "desc" },
       take: 5,
     }),
   ])
@@ -57,12 +60,13 @@ export async function getDashboardStatsService(userId: string) {
     stats: {
       totalTasks,
       completedTasks,
-      pendingTasks,
+      inProgressTasks,
+      todoTasks,
       overdueTasks,
       sharedWithMe,
       sharedByMe,
+      unreadNotifications,
     },
     recentTasks,
-    recentSharedTasks: recentSharedTasks.map((s) => s.task),
   }
 }

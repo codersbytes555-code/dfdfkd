@@ -14,7 +14,7 @@ export default function TaskDetail() {
 
   const tasks = useTask()
 
-  const { selectedTask, getTaskById, isLoading } = tasks
+  const { selectedTask, getTaskById, isDetailLoading } = tasks
 
   const [openShare, setOpenShare] = useState(false)
 
@@ -24,10 +24,10 @@ export default function TaskDetail() {
     }
   }, [id, getTaskById])
 
-  if (isLoading) {
+  if (isDetailLoading) {
     return (
       <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-sm">
-        <AppLoader />
+        <AppLoader inline />
       </div>
     )
   }

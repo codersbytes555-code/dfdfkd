@@ -17,3 +17,12 @@ export function emitNotification(userId: string, notification: Notification) {
     logger.info("Socket emit failed:", err)
   }
 }
+
+export function emitTaskShared(userId: string, payload: object) {
+  try {
+    const io = getIO()
+    io.to(`user:${userId}`).emit("task:shared", payload)
+  } catch (err) {
+    logger.info("Socket task shared emit failed:", err)
+  }
+}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import {
   TASK_PRIORITY,
@@ -17,7 +17,10 @@ interface Props {
   filters: TaskFiltersInput
   setFilters: (patch: Partial<TaskFiltersInput>) => void
   categories: string[]
-  fetchTasks: (filters?: Partial<TaskFiltersInput>) => Promise<void>
+  fetchTasks: (
+    filters?: Partial<TaskFiltersInput>,
+    options?: { silent?: boolean }
+  ) => Promise<void>
 }
 
 const statusSet = new Set<TaskStatus>(TASK_STATUS)
@@ -40,8 +43,14 @@ export default function TaskFilters({
   const [search, setSearch] = useState<string>(filters.search || "")
 
   const debouncedSearch = useDebounce(search)
+  const skipInitialSearchFetch = useRef(true)
 
   useEffect(() => {
+    if (skipInitialSearchFetch.current) {
+      skipInitialSearchFetch.current = false
+      return
+    }
+
     const updated: TaskFiltersInput = {
       ...filters,
       search: debouncedSearch || undefined,

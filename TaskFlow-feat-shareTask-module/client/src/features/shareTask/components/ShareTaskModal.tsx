@@ -21,9 +21,11 @@ export default function ShareTaskModal({ taskId, onClose }: Props) {
       return
     }
 
-    await shareTask(taskId, email)
+    const ok = await shareTask(taskId, email)
 
-    onClose()
+    if (ok) {
+      onClose()
+    }
   }
 
   return (

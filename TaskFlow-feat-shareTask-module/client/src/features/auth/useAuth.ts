@@ -16,7 +16,7 @@ import {
   getAccessToken,
 } from "@/shared/token"
 import { useCallback } from "react"
-import { connectSocket, disconnectSocket } from "@/libs/socket"
+import { connectSocket, disconnectSocket, reconnectSocket } from "@/libs/socket"
 import { getErrorMessage } from "@/libs/getErrorMessage"
 
 //hook for all api operations
@@ -34,13 +34,15 @@ export function useAuth() {
       return
     }
 
+    connectSocket(token)
+
     try {
       const response = await getMeRequest()
 
       setUser(response)
     } catch {
       removeAccessToken()
-
+      disconnectSocket()
       clearUser()
     } finally {
       setLoading(false)
@@ -54,8 +56,7 @@ export function useAuth() {
       removeAccessToken()
       setAccessToken(token)
       setUser(response.user)
-      disconnectSocket()
-      connectSocket(token)
+      reconnectSocket(token)
       toast.success("Login successful")
 
       navigate(ROUTES.DASHBOARD)

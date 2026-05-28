@@ -1,26 +1,31 @@
 import { io, Socket } from "socket.io-client"
 
+import { getServerUrl } from "@/shared/apiConfig"
+
 let socket: Socket | null = null
 
 export function connectSocket(token: string) {
   if (!token) return null
 
-  if (socket?.connected) return socket
+  if (socket) {
+    socket.auth = { token }
+    if (!socket.connected) socket.connect()
+    return socket
+  }
 
-  socket = io(import.meta.env.VITE_API_URL || "http://localhost:9000", {
+  socket = io(getServerUrl(), {
     autoConnect: true,
     auth: { token },
     transports: ["websocket"],
     withCredentials: true,
   })
-  const s = socket
-  if (!s) return
 
-  s.on("connect", () => {
-    console.log("CONNECT EVENT FIRED")
-    console.log("SOCKET ID:", s.id)
-  })
   return socket
+}
+
+export function reconnectSocket(token: string) {
+  disconnectSocket()
+  return connectSocket(token)
 }
 
 export function getSocket() {
@@ -30,4 +35,23 @@ export function getSocket() {
 export function disconnectSocket() {
   socket?.disconnect()
   socket = null
+}
+
+export function listenSocket<T>(event: string, handler: (payload: T) => void) {
+  const attach = () => {
+    const s = getSocket()
+    if (!s) return
+    s.off(event, handler)
+    s.on(event, handler)
+  }
+
+  attach()
+
+  const s = getSocket()
+  s?.on("connect", attach)
+
+  return () => {
+    s?.off("connect", attach)
+    getSocket()?.off(event, handler)
+  }
 }

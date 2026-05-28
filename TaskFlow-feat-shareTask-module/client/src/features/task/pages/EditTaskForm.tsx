@@ -16,8 +16,8 @@ import { Button } from "@/shared/resusable/Button"
 
 import { FileText, Tag, Calendar, Trash2, Save } from "lucide-react"
 
-import { useTask } from "../useTask"
 import { useNavigate } from "react-router-dom"
+import type { useTask } from "../useTask"
 
 interface Props {
   taskId: string
@@ -52,22 +52,26 @@ export default function EditTaskForm({ taskId, tasks }: Props) {
   }, [selectedTask, reset])
 
   async function onSubmit(values: UpdateTaskInput) {
-    await updateTask(taskId, {
+    const ok = await updateTask(taskId, {
       ...values,
       dueDate: values.dueDate
         ? new Date(values.dueDate).toISOString()
         : undefined,
     })
 
-    navigate("/tasks")
+    if (ok) {
+      navigate("/tasks")
+    }
   }
 
   async function handleDelete() {
     const confirmed = window.confirm("Delete this task?")
     if (!confirmed) return
 
-    await deleteTask(taskId)
-    navigate("/tasks")
+    const ok = await deleteTask(taskId)
+    if (ok) {
+      navigate("/tasks")
+    }
   }
 
   return (
@@ -149,7 +153,12 @@ export default function EditTaskForm({ taskId, tasks }: Props) {
         </div>
 
         <div className="flex items-center justify-between pt-4">
-          <Button type="button" variant="danger" onClick={handleDelete}>
+          <Button
+            type="button"
+            variant="danger"
+            loading={isSubmitting}
+            onClick={handleDelete}
+          >
             <Trash2 className="mr-2 h-4 w-4" />
             Delete Task
           </Button>

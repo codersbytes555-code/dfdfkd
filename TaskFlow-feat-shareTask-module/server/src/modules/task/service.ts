@@ -7,7 +7,7 @@ import {
 } from "./validator.js"
 import ApiError from "../../utils/apiError.js"
 import { StatusCodes } from "http-status-codes"
-import { emitNotification } from "../../socket/event.js"
+import { emitNotification, emitTaskShared } from "../../socket/event.js"
 
 const prisma = new PrismaClient()
 
@@ -109,6 +109,7 @@ export async function getTaskByIdService(ownerId: string, taskId: string) {
     where: {
       id: taskId,
       ownerId,
+      deletedAt: null,
     },
   })
 }
@@ -236,11 +237,20 @@ export async function shareTaskService(
       )
     }
 
-    await tx.taskShare.create({
+    const share = await tx.taskShare.create({
       data: {
         taskId,
         sharedWithId: sharedWith.id,
         sharedById: ownerId,
+      },
+      include: {
+        task: {
+          include: {
+            owner: {
+              select: { id: true, name: true, email: true },
+            },
+          },
+        },
       },
     })
 
@@ -256,41 +266,100 @@ export async function shareTaskService(
     return {
       sharedWithId: sharedWith.id,
       notification,
+      share,
     }
   })
 
   emitNotification(result.sharedWithId, result.notification)
+  emitTaskShared(result.sharedWithId, result.share)
 
   return result
 }
 
-export async function getSharedTasksService(userId: string) {
-  const sharedTasks = await prisma.taskShare.findMany({
-    where: {
-      sharedWithId: userId,
-      task: {
-        deletedAt: null,
-      },
-    },
+export async function getSharedTasksService(
+  userId: string,
+  filters: TaskFiltersInput
+) {
+  const { status, priority, category, search, page, limit } = filters
 
-    orderBy: {
-      createdAt: "desc",
-    },
+  const taskWhere: Prisma.TaskWhereInput = {
+    deletedAt: null,
+  }
 
-    include: {
-      task: {
-        include: {
-          owner: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
+  if (status) taskWhere.status = status
+  if (priority) taskWhere.priority = priority
+  if (category) {
+    taskWhere.category = { equals: category, mode: "insensitive" }
+  }
+  if (search) {
+    taskWhere.OR = [
+      { title: { contains: search, mode: "insensitive" } },
+      { description: { contains: search, mode: "insensitive" } },
+    ]
+  }
+
+  const where: Prisma.TaskShareWhereInput = {
+    sharedWithId: userId,
+    task: taskWhere,
+  }
+
+  const skip = (page - 1) * limit
+
+  const [sharedTasks, total] = await Promise.all([
+    prisma.taskShare.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip,
+      take: limit,
+      include: {
+        task: {
+          include: {
+            owner: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
             },
           },
         },
       },
+    }),
+    prisma.taskShare.count({ where }),
+  ])
+
+  const now = new Date()
+
+  const tasks = sharedTasks.map((share) => ({
+    ...share.task,
+    sharedBy: share.task.owner.email,
+    isOverdue:
+      share.task.status !== "DONE" &&
+      !!share.task.dueDate &&
+      new Date(share.task.dueDate) < now,
+  }))
+
+  return {
+    tasks,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit) || 1,
     },
+  }
+}
+
+export async function getSharedCategories(userId: string) {
+  const categories = await prisma.task.findMany({
+    where: {
+      deletedAt: null,
+      shares: { some: { sharedWithId: userId } },
+    },
+    select: { category: true },
+    distinct: ["category"],
+    orderBy: { category: "asc" },
   })
 
-  return sharedTasks
+  return categories.map((item) => item.category)
 }

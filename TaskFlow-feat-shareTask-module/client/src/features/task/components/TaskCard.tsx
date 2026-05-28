@@ -9,6 +9,7 @@ interface Props {
     sharedBy?: string
     isOverdue?: boolean
   }
+  onClick?: (task: Task & { sharedBy?: string; isOverdue?: boolean }) => void
 }
 
 const statusStyles = {
@@ -23,75 +24,94 @@ const priorityStyles = {
   HIGH: "bg-rose-100 text-rose-700",
 }
 
-export default function TaskCard({ task }: Props) {
-  return (
-    <Link
-      to={`/tasks/${task.id}`}
-      className={`group block rounded-3xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${
-        task.isOverdue
-          ? "border-red-200"
-          : "border-slate-200 hover:border-violet-200"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-4">
-        <div className="min-w-0 flex-1 space-y-4">
-          <div>
-            <h3 className="truncate text-lg font-semibold text-slate-900 transition-colors duration-200 group-hover:text-violet-600">
-              {task.title}
-            </h3>
+export default function TaskCard({ task, onClick }: Props) {
+  const cardClassName = `group block rounded-3xl border bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg ${
+    task.isOverdue
+      ? "border-red-200"
+      : "border-slate-200 hover:border-violet-200"
+  }`
 
-            {task.description && (
-              <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">
-                {task.description}
-              </p>
-            )}
-          </div>
+  const content = (
+    <div className="space-y-4">
+      <div className="min-w-0">
+        <div>
+          <h3 className="truncate text-lg font-semibold text-slate-900 transition-colors duration-200 group-hover:text-violet-600">
+            {task.title}
+          </h3>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {task.category && (
-              <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">
-                {task.category}
-              </span>
-            )}
-
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                statusStyles[task.status]
-              }`}
-            >
-              {task.status.replace("_", " ")}
-            </span>
-
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                priorityStyles[task.priority]
-              }`}
-            >
-              {task.priority}
-            </span>
-          </div>
+          {task.description && (
+            <p className="mt-2 line-clamp-2 text-sm leading-6 text-slate-500">
+              {task.description}
+            </p>
+          )}
         </div>
 
-        {task.isOverdue && (
-          <span className="flex shrink-0 items-center gap-2 rounded-2xl border-slate-200 bg-red-100 px-3 py-2 text-xs font-medium text-red-700">
-            OVERDUE
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {task.category && (
+            <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700">
+              {task.category}
+            </span>
+          )}
+
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-medium ${
+              statusStyles[task.status]
+            }`}
+          >
+            {task.status.replace("_", " ")}
           </span>
-        )}
-        {task.dueDate && (
-          <div className="flex shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
-            <CalendarDays className="h-4 w-4" />
 
-            <span>{new Date(task.dueDate).toLocaleDateString()}</span>
-          </div>
-        )}
-
-        {task.sharedBy && (
-          <div className="flex shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
-            <Mail className="h-4 w-4" />
-            <p className="text-xs text-slate-400">Shared by {task.sharedBy}</p>
-          </div>
-        )}
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-medium ${
+              priorityStyles[task.priority]
+            }`}
+          >
+            {task.priority}
+          </span>
+        </div>
       </div>
+
+      {(task.isOverdue || task.dueDate || task.sharedBy) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {task.isOverdue && (
+            <span className="flex items-center gap-2 rounded-2xl bg-red-100 px-3 py-2 text-xs font-medium text-red-700">
+              OVERDUE
+            </span>
+          )}
+
+          {task.dueDate && (
+            <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
+              <CalendarDays className="h-4 w-4 shrink-0" />
+              <span>{new Date(task.dueDate).toLocaleDateString()}</span>
+            </div>
+          )}
+
+          {task.sharedBy && (
+            <div className="flex max-w-full items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600">
+              <Mail className="h-4 w-4 shrink-0" />
+              <span className="truncate">Shared by {task.sharedBy}</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+
+  if (onClick) {
+    return (
+      <button
+        type="button"
+        onClick={() => onClick(task)}
+        className={`${cardClassName} w-full cursor-pointer text-left`}
+      >
+        {content}
+      </button>
+    )
+  }
+
+  return (
+    <Link to={`/tasks/${task.id}`} className={cardClassName}>
+      {content}
     </Link>
   )
 }
